@@ -153,8 +153,9 @@ if (msgForm) {
 
 
 // ---------------------------------------------------------
-// 2. ระบบฝากเพลง (คิว ไม่จำกัดจำนวนเพลงต่อคน)
+// 2. ระบบฝากเพลง (คิว + โควตาคนละ MAX_SONGS เพลง)
 // ---------------------------------------------------------
+const MAX_SONGS = 3;
 const YT_API_KEY = "AIzaSyA8KgjQ5I1KWFyUu0KUXy6QXla9GcSbrTc"; // ใส่ YouTube Data API v3 key เพื่อเปิดการค้นหาเพลงจาก YouTube
 
 const clientId = (() => {
@@ -167,6 +168,7 @@ const clientId = (() => {
 
 let queueSongs = [];
 let searchResults = [];
+const myCount = () => queueSongs.filter(s => s.cid === clientId).length;
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 function parseYT(input) {
@@ -200,7 +202,7 @@ async function searchYouTube(q) {
 }
 
 function updateQuota() {
-  const txt = `${queueSongs.length} เพลงในคิว`;
+  const txt = `${queueSongs.length} เพลงในคิว · ของคุณ ${myCount()}/${MAX_SONGS}`;
   ["quota-song", "quota-list"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = txt; });
 }
 
@@ -217,6 +219,7 @@ function renderResults() {
 
 // เพิ่มเพลงเข้าคิว item = { videoId?, url, title, channel?, thumb?, senderName }
 async function addSong(item) {
+  if (myCount() >= MAX_SONGS) throw new Error(`ขอเพลงได้คนละ ${MAX_SONGS} เพลง รอให้เล่นก่อนนะ`);
   if (item.videoId && queueSongs.some(s => s.videoId === item.videoId)) throw new Error("เพลงนี้อยู่ในคิวแล้ว");
 
   await addDoc(collection(db, "wishes"), {
