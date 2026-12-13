@@ -153,9 +153,8 @@ if (msgForm) {
 
 
 // ---------------------------------------------------------
-// 2. ระบบฝากเพลง (คิว + โควตาคนละ MAX_SONGS เพลง)
+// 2. ระบบฝากเพลง (ไม่จำกัดจำนวนต่อคน และไม่ซ่อนเพลงที่เล่นแล้ว)
 // ---------------------------------------------------------
-const MAX_SONGS = 3;
 const YT_API_KEY = "AIzaSyA8KgjQ5I1KWFyUu0KUXy6QXla9GcSbrTc"; // ใส่ YouTube Data API v3 key เพื่อเปิดการค้นหาเพลงจาก YouTube
 
 const clientId = (() => {
@@ -168,7 +167,6 @@ const clientId = (() => {
 
 let queueSongs = [];
 let searchResults = [];
-const myCount = () => queueSongs.filter(s => s.cid === clientId).length;
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 function parseYT(input) {
@@ -202,7 +200,7 @@ async function searchYouTube(q) {
 }
 
 function updateQuota() {
-  const txt = `${queueSongs.length} เพลงในคิว · ของคุณ ${myCount()}/${MAX_SONGS}`;
+  const txt = `${queueSongs.length} เพลงในรายการ`;
   ["quota-song", "quota-list"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = txt; });
 }
 
@@ -219,7 +217,6 @@ function renderResults() {
 
 // เพิ่มเพลงเข้าคิว item = { videoId?, url, title, channel?, thumb?, senderName }
 async function addSong(item) {
-  if (myCount() >= MAX_SONGS) throw new Error(`ขอเพลงได้คนละ ${MAX_SONGS} เพลง รอให้เล่นก่อนนะ`);
   if (item.videoId && queueSongs.some(s => s.videoId === item.videoId)) throw new Error("เพลงนี้อยู่ในคิวแล้ว");
 
   await addDoc(collection(db, "wishes"), {
@@ -280,7 +277,6 @@ if (songForm) {
     const senderName = document.getElementById('song-user-name')?.value.trim() || "";
     e.target.disabled = true;
     try {
-      // ตรวจว่าคลิปฝังเล่นนอก YouTube ได้ (ผลค้นหาจาก Piped ไม่กรองให้)
       if (!(await fetchYouTubeMeta(r.videoId))) throw new Error("เพลงนี้ไม่อนุญาตให้เล่นนอก YouTube เลือกเพลงอื่นนะ");
       await addSong({ ...r, url: `https://www.youtube.com/watch?v=${r.videoId}`, senderName });
     } catch (error) {
@@ -337,9 +333,17 @@ function listenToFirebaseData() {
         if (wishesList) wishesList.appendChild(card);
       }
 
-      // เพลงที่ยังไม่เล่นจบ (status "done" = เล่นแล้ว ไม่แสดง)
-      if (songUrl !== "" && item.status !== "done" && item.status !== "failed") {
-        songs.push({ id: docId, title: songTitle, sender, cid: item.cid || "", videoId: item.videoId || "", playing: item.status === "playing" });
+      // แสดงเพลงทั้งหมดที่มี songUrl โดยไม่กรอง status ออก
+      if (songUrl !== "") {
+        songs.push({
+          id: docId,
+          title: songTitle,
+          sender,
+          cid: item.cid || "",
+          videoId: item.videoId || "",
+          status: item.status || "queued",
+          playing: item.status === "playing"
+        });
       }
     });
 
@@ -361,12 +365,13 @@ function listenToFirebaseData() {
 
     queueSongs.forEach((song, idx) => {
       const mine = song.cid === clientId;
+      const statusText = song.playing ? " · กำลังเล่น" : (song.status === "done" ? " · เล่นแล้ว" : "");
       const songCard = document.createElement('div');
       songCard.className = 'song-card';
       songCard.innerHTML = `
         <div class="song-card-info">
           <span class="song-card-title">${song.playing ? "▶" : (idx + 1) + "."} ${esc(song.title)}</span>
-          <span class="song-card-sender">โดย: ${esc(song.sender)}${song.playing ? " · กำลังเล่น" : ""}</span>
+          <span class="song-card-sender">โดย: ${esc(song.sender)}${esc(statusText)}</span>
         </div>
         ${mine ? `<button class="btn-delete-song">ลบ</button>` : ""}
       `;
