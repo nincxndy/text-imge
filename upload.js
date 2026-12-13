@@ -75,6 +75,22 @@ async function fetchYouTubeTitle(url) {
   return null;
 }
 
+// [แก้ส่วนเพลง] เช็กว่าคลิป YouTube ฝังเล่นนอก YouTube ได้ไหม (กัน error 150/101)
+// oEmbed ตอบ 401/403 = ห้ามฝัง, 404 = คลิปไม่มี/ส่วนตัว
+// ถ้าเน็ตหรือส่วนขยายบล็อกจนเช็กไม่ได้ จะปล่อยผ่าน ไม่ขวางการส่งเพลง
+async function checkYouTubeEmbeddable(videoId) {
+  try {
+    const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent("https://www.youtube.com/watch?v=" + videoId)}&format=json`);
+    if (res.status === 401 || res.status === 403) return { ok: false, reason: "เพลงนี้เจ้าของคลิปไม่อนุญาตให้เล่นนอก YouTube ลองเลือกเวอร์ชันอื่น (เช่น Lyrics / Audio)" };
+    if (res.status === 404) return { ok: false, reason: "ไม่พบคลิปนี้ หรือคลิปเป็นส่วนตัว" };
+    return { ok: true };
+  } catch (err) {
+    return { ok: true };
+  }
+}
+
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
 function extractSongNameFromUrl(url) {
   if (!url) return "เพลงไม่มีชื่อ";
   try {
@@ -144,7 +160,7 @@ if (msgForm) {
     }
   });
 }
-// 2. ส่งฟอร์มเฉพาะเพลง
+// 2. ส่งฟอร์มเฉพาะเพลง (ไม่จำกัดจำนวนเพลงต่อคน)
 if (songForm) {
   songForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -161,6 +177,13 @@ if (songForm) {
     if (submitBtn) { submitBtn.disabled = true; submitBtn.innerText = "กำลังค้นหาและเพิ่มเพลง..."; }
 
     try {
+      // [แก้ส่วนเพลง] ถ้าเป็นลิงก์ YouTube ให้เช็กก่อนว่าฝังเล่นได้
+      const ytId = getYouTubeVideoId(songUrl);
+      if (ytId) {
+        const chk = await checkYouTubeEmbeddable(ytId);
+        if (!chk.ok) throw new Error(chk.reason);
+      }
+
       if (!songTitle) {
         const autoYtTitle = await fetchYouTubeTitle(songUrl);
         songTitle = autoYtTitle || extractSongNameFromUrl(songUrl);
@@ -230,15 +253,16 @@ function listenToFirebaseData() {
       }
 
       // --- กรณีที่ 2: รายการเพลง ---
-      if (songUrl !== "") {
+      // [แก้ส่วนเพลง] เพลงที่เล่นจบ/ข้ามแล้ว (status done/failed) ไม่แสดง จึงไม่ต้องกดลบเอง
+      if (songUrl !== "" && item.status !== "done" && item.status !== "failed") {
         songCount++;
         const songCard = document.createElement('div');
         songCard.className = 'song-card';
 
         songCard.innerHTML = `
           <div class="song-card-info">
-            <span class="song-card-title">${songCount}. ${songTitle}</span>
-            <span class="song-card-sender">โดย: ${sender}</span>
+            <span class="song-card-title">${item.status === "playing" ? "▶" : songCount + "."} ${esc(songTitle)}</span>
+            <span class="song-card-sender">โดย: ${esc(sender)}${item.status === "playing" ? " · กำลังเล่น" : ""}</span>
           </div>
           <button class="btn-delete-song" data-id="${docId}">ลบ</button>
         `;
