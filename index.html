@@ -68,13 +68,20 @@
     }
     .btn-delete-song:hover { background: #ff0000; }
 
+    .quota { font-size: 0.82rem; color: #f3d163; margin: 4px 0 10px; }
+    .results { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .results li { display: flex; gap: 10px; align-items: center; background: rgba(0,0,0,0.6); border: 1px solid rgba(243,209,99,0.3); border-radius: 10px; padding: 8px; }
+    .results img { width: 80px; height: 45px; object-fit: cover; border-radius: 6px; }
+    .results .info { flex: 1; min-width: 0; font-size: 0.8rem; }
+    .results .info b { display: block; color: #f3d163; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .results button { width: auto; margin: 0; padding: 8px 12px; background: #f3d163; color: #000; border: none; font-weight: 600; cursor: pointer; }
+    .results button:disabled { background: #666; color: #aaa; }
     .credit { text-align: center; margin-top: 20px; font-size: 0.8rem; color: #888; }
     .credit a { color: #f3d163; text-decoration: none; font-weight: 600; }
   </style>
 </head>
 <body>
   <div class="form-box">
-    <!-- เมนูเปลี่ยนแท็บ -->
     <div class="tab-container">
       <button type="button" class="tab-btn active" id="tab-msg-btn">ฝากข้อความ/สื่อ</button>
       <button type="button" class="tab-btn" id="tab-song-btn">ฝากเฉพาะเพลง</button>
@@ -82,7 +89,6 @@
       <button type="button" class="tab-btn" id="tab-songs-list-btn">คิวเพลงทั้งหมด</button>
     </div>
 
-    <!-- แท็บ 1: ฝากข้อความ/สื่อ -->
     <div id="msg-tab" class="tab-content active">
       <form id="msg-form">
         <label for="msg-user-name">ชื่อผู้ส่ง (ไม่บังคับ):</label>
@@ -98,20 +104,18 @@
       </form>
     </div>
 
-    <!-- แท็บ 2: ฝากเฉพาะเพลง -->
     <div id="song-tab" class="tab-content">
       <form id="song-form">
         <label for="song-user-name">ชื่อผู้ส่ง (ไม่บังคับ):</label>
         <input type="text" id="song-user-name" placeholder="ใส่ชื่อของคุณ...">
 
-        <label for="song-title">ชื่อเพลง (ไม่บังคับ):</label>
-        <input type="text" id="song-title" placeholder="ใส่ชื่อเพลง...">
+        <label for="song-url">ค้นหาเพลงจาก YouTube (หรือวางลิงก์):</label>
+        <input type="text" id="song-url" placeholder="พิมพ์ชื่อเพลง / ศิลปิน หรือวางลิงก์ YouTube" autocomplete="off" required>
 
-        <label for="song-url">ลิงก์เพลง YouTube / MP3:</label>
-        <input type="text" id="song-url" placeholder="https://www.youtube.com/watch?v=..." required>
-
-        <button type="submit" class="submit-btn">ส่งเพลงเข้าคิว</button>
+        <button type="submit" class="submit-btn">🔍 ค้นหา</button>
       </form>
+      <div id="quota-song" class="quota"></div>
+      <ul id="song-results" class="results"></ul>
     </div>
 
     <!-- แท็บ 3: รายการข้อความอวยพรทั้งหมด -->
@@ -123,6 +127,7 @@
 
     <!-- แท็บ 4: รายการเพลงในคิวทั้งหมด -->
     <div id="songs-list-tab" class="tab-content">
+      <div id="quota-list" class="quota"></div>
       <div id="songs-list" class="song-list">
         <p style="text-align:center; color:#aaa;">กำลังโหลดคิวเพลง...</p>
       </div>
